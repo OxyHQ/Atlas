@@ -5,13 +5,21 @@ backend of its own; the catalogue and reviews live in oxy-api and are read throu
 
 ## Commands
 
+| Command | Does |
+|---|---|
+| `bun run lint` | Read-only style and lint checks. |
+| `bun run format` | Writes formatting. |
+| `bun run typecheck` | Type checks. |
+| `bun run test` | Tests. |
+| `bun run check` | What CI runs: lint, typecheck and test together, never modifying files. |
+
+`check` does not run `typecheck` or `test:worker` yet: the PR gate (`lint.yml`) never ran them.
+
 ```bash
 bun install                 # also builds shared-types (postinstall)
 bun run dev:frontend        # Expo dev server
 bun run build:frontend      # expo export --platform web
-bun run lint                # biome check . + expo lint
 bun run lint:fix            # biome check --write .
-bun run format              # biome format --write .
 bun run test:store          # store, review, install and updates tests
 bun run test:worker         # edge worker tests
 bun run test:ask-alia       # Ask Alia tests
@@ -42,7 +50,7 @@ bun run doctor:oxy          # Oxy dependency check
   the web first-paint bundle.
 - Style with NativeWind classes via `BloomThemeProvider`; no hardcoded brand colors.
 - Take Expo config from `@oxy.so/app-preset`; update the preset rather than copying config.
-- Add lint rules to Biome, not ESLint (Biome gate: `bunx biome ci .` in `lint.yml`).
+- Add lint rules to Biome, not ESLint (gate: `bun run check` in `lint.yml`).
 - Use bun only; commit `bun.lock` with any `package.json` change.
 
 ## Boundaries
@@ -55,8 +63,8 @@ bun run doctor:oxy          # Oxy dependency check
 
 ## Testing
 
-Run `bun run lint` and the `test:*` script for the area you touched. Done means lint and those
-tests pass locally and CI is green.
+Run `bun run check` and the `test:*` script for the area you touched. Done means those pass
+locally and CI is green.
 
 ## PR and commit rules
 

@@ -2,7 +2,7 @@
   "name": "atlas",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "workspaces": [
     "packages/shared-types",
     "packages/frontend"
@@ -20,14 +20,17 @@
     "test:ask-alia": "bun test scripts/ask-alia.test.tsx",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
+    "typecheck": "bun run --cwd packages/frontend typecheck",
+    "test": "bun run test:store && bun run test:ask-alia && bun run test:worker",
+    "check": "bun run doctor:oxy && bun run test:store && bun run test:ask-alia && bun run lint",
     "test:store": "bun test scripts/store-session.test.tsx && bun test scripts/write-review.test.tsx && bun test scripts/review-account-ownership.test.ts && bun test scripts/review-sdk-subject.test.ts && bun test scripts/store-compiler.test.tsx && bun test scripts/install-action.test.tsx && bun test scripts/updates-page.test.tsx"
   },
   "devDependencies": {
     "@babel/core": "7.29.7",
     "@babel/plugin-transform-react-jsx": "7.29.7",
     "@babel/plugin-transform-typescript": "7.29.7",
-    "@biomejs/biome": "2.5.15",
-    "@oxy.so/doctor": "1.10.1",
+    "@biomejs/biome": "2.6.11",
+    "@oxy.so/doctor": "1.11.0",
     "@types/react-test-renderer": "19.1.0",
     "babel-plugin-react-compiler": "1.0.0",
     "react-test-renderer": "19.3.0"

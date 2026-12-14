@@ -77,6 +77,6 @@ env is `eas.json` `production.env`.
 
 ## Lint split
 
-Biome (root `biome.json`) formats and lints everything. `packages/frontend/eslint.config.js` keeps
+Biome (root `biome.jsonc`) formats and lints everything. `packages/frontend/eslint.config.js` keeps
 only the preset rules Biome lacks (`expo/*` env-var checks, React Compiler `react-hooks/*`); add a
-lint rule to Biome, not there. CI runs `bunx biome ci .` and `expo lint` (`lint.yml`).
+lint rule to Biome, not there. CI runs both through `bun run check` (`lint.yml`).
