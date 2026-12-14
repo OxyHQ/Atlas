@@ -1,4 +1,4 @@
-// Minimal ESLint. Biome (root `biome.json`) does formatting and all other linting; ESLint
+// Minimal ESLint. Biome (root `biome.jsonc`) does formatting and all other linting; ESLint
 // keeps only the shared preset's rules that Biome has no equivalent for:
 //
 // - `expo/*` — `no-env-var-destructuring` / `no-dynamic-env-var` catch `EXPO_PUBLIC_*`

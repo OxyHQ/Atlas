@@ -1,0 +1,59 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "extends": ["@oxy.so/doctor/biome"],
+  "files": {
+    // The base's list restated (arrays replace), without its leading "**": Biome 2.6
+    // refuses a second catch-all over an extended one (noBiomeFirstException).
+    "includes": [
+      "!**/node_modules",
+      "!.worktrees",
+      "!**/dist",
+      "!**/coverage",
+      "!**/.expo",
+      "!**/.next",
+      "!**/drizzle/meta",
+      "!**/*.generated.*",
+      "!docs/audits",
+      "!packages/frontend/expo-env.d.ts"
+    ]
+  },
+  // Biome 2.6 added Markdown and YAML formatters. Neither was ever formatted here (they
+  // re-pad Markdown tables and re-quote workflow strings); turning them on is its own change.
+  "markdown": { "formatter": { "enabled": false } },
+  "yaml": { "formatter": { "enabled": false } },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUndeclaredVariables": "error",
+        "noUnresolvedImports": "error"
+      },
+      "suspicious": {
+        "noVar": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "warn"
+      }
+    },
+    "domains": {
+      "react": "recommended"
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            // New in Biome 2.6; baselined at the bump, tighten in a follow-up
+            "noComponentHookFactories": "warn"
+          }
+        }
+      }
+    }
+  ]
+}

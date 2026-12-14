@@ -34,6 +34,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           path: candidate
           persist-credentials: false
+      # The repository is checked out twice, under baseline/ and candidate/, so there is
+      # no package.json at the workspace root: the pin is read from the candidate's.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: candidate/package.json

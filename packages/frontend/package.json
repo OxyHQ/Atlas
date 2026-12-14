@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "export:web": "expo export --platform web && bun run build:edge",
     "prebuild": "expo prebuild",
-    "lint": "expo lint",
+    "lint": "expo lint .",
     "typecheck": "tsc --noEmit",
     "build:edge": "bun build worker/index.js --target=browser --format=esm --outfile=dist/_worker.js"
   },

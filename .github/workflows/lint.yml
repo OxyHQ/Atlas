@@ -1,6 +1,6 @@
 name: Lint
 
-# Biome does formatting and linting for the whole repo (root `biome.json`); the
+# Biome does formatting and linting for the whole repo (root `biome.jsonc`); the
 # frontend's minimal ESLint keeps only the rules Biome has no equivalent for
 # (eslint-plugin-expo's EXPO_PUBLIC_* checks, the React Compiler hooks checks).
 
@@ -33,15 +33,7 @@ jobs:
 
       - run: bun install --frozen-lockfile --minimum-release-age=0
 
-      - name: Oxy dependency health (oxy-doctor)
-        run: bun run doctor:oxy
-
-      - run: bun run test:store
-
-      - run: bun run test:ask-alia
-
-      - name: Biome
-        run: bunx biome ci .
-
-      - name: ESLint (expo lint, minimal config)
-        run: bun run --cwd packages/frontend lint
+      # `bun run check`: oxy-doctor, the store and Ask Alia tests, then `bun run lint`
+      # (Biome over the whole repo, then the frontend's minimal `expo lint .`).
+      - name: Check (oxy-doctor, tests, Biome, ESLint)
+        run: bun run check
