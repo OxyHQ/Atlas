@@ -1,22 +1,8 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "extends": ["@oxy.so/doctor/biome"],
-  "files": {
-    // The base's list restated (arrays replace), without its leading "**": Biome 2.6
-    // refuses a second catch-all over an extended one (noBiomeFirstException).
-    "includes": [
-      "!**/node_modules",
-      "!.worktrees",
-      "!**/dist",
-      "!**/coverage",
-      "!**/.expo",
-      "!**/.next",
-      "!**/drizzle/meta",
-      "!**/*.generated.*",
-      "!docs/audits",
-      "!packages/frontend/expo-env.d.ts"
-    ]
-  },
+  // The base's files.includes are concatenated with these: only Atlas's own exclusions.
+  "files": { "includes": ["!docs/audits", "!packages/frontend/expo-env.d.ts"] },
   // Biome 2.6 added Markdown and YAML formatters. Neither was ever formatted here (they
   // re-pad Markdown tables and re-quote workflow strings); turning them on is its own change.
   "markdown": { "formatter": { "enabled": false } },
