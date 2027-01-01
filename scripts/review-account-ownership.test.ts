@@ -1,15 +1,17 @@
-// biome-ignore-all lint/style/noNonNullAssertion: The test asserts that hydration created the mutation.
+// biome-ignore-all lint/style/noNonNullAssertion: Hydration is expected to restore one mutation.
 import { afterEach, expect, test } from 'bun:test';
-import { dirname, join } from 'node:path';
+import { OxyServices } from '@oxy.so/core';
 import { QueryClient, dehydrate, hydrate, onlineManager } from '@tanstack/react-query';
-import { ATLAS_ACCOUNT_QUERIES, queryClient } from '../packages/frontend/lib/queryClient';
+import {
+  isReviewMutation,
+  observeReviewOwner,
+  queryClient,
+} from '../packages/frontend/lib/queryClient';
+import { ATLAS_REVIEW_MUTATION_KEYS } from '../packages/frontend/lib/reviewKeys';
 
-const sdk =
-  process.env.ATLAS_AUDIT_SERVICES_DIR ?? dirname(require.resolve('@oxy.so/services/package.json'));
-const { createAccountQueryPersistence, accountQueryOwnership } = require(
-  join(sdk, 'lib/commonjs/ui/hooks/accountQueryPersistence.js'),
-);
-const { attachQueryPersistence } = require(join(sdk, 'lib/commonjs/ui/hooks/queryClient.js'));
+function token(claims: Record<string, unknown>): string {
+  return `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.fixture`;
+}
 
 const clients: QueryClient[] = [];
 afterEach(() => {
@@ -32,11 +34,11 @@ test('offline-first without a retry fails the first offline attempt instead of q
   expect(mutation.state.isPaused).toBe(false);
 });
 
-function pausedReview() {
-  const client = new QueryClient();
+function pausedReview(key: string[] = ['store-write-review']) {
+  const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   clients.push(client);
   const mutation = client.getMutationCache().build(client, {
-    mutationKey: ['store-write-review'],
+    mutationKey: key,
     mutationFn: async () => undefined,
   });
   mutation.state = {
@@ -48,75 +50,84 @@ function pausedReview() {
   return { client, mutation };
 }
 
-test('review mutation keys are classified as account-owned', () => {
-  const { mutation } = pausedReview();
-  expect(accountQueryOwnership(ATLAS_ACCOUNT_QUERIES).ownsMutation(mutation)).toBe(true);
+test('write and delete are account-owned, including legacy keys', () => {
+  expect(isReviewMutation(ATLAS_REVIEW_MUTATION_KEYS.write)).toBe(true);
+  expect(isReviewMutation(ATLAS_REVIEW_MUTATION_KEYS.delete)).toBe(true);
+  expect(isReviewMutation(['store-write-review', 'app', 'alice'])).toBe(true);
+  expect(isReviewMutation(['another-key'])).toBe(false);
 });
 
-test('a pending review is removed when switching accounts', async () => {
+const own = ['store-own-review', 'gemies', 'alice'];
+const catalogue = ['store', 'apps'];
+
+for (const transition of ['switch', 'logout', 'new session', 'unmount']) {
+  test(`private and paused reviews are cleared on ${transition}`, () => {
+    const { client, mutation } = pausedReview();
+    const oxy = new OxyServices({ baseURL: 'https://api.test' });
+    oxy.session.setAccessToken(token({ userId: 'alice', sessionId: 'session-a' }));
+    const unsubscribe = observeReviewOwner(client, oxy);
+    try {
+      client.setQueryData(own, { body: 'private text' });
+      client.setQueryData(catalogue, ['gemies']);
+      const deletion = client.getMutationCache().build(client, {
+        mutationKey: ATLAS_REVIEW_MUTATION_KEYS.delete,
+      });
+      const unrelated = client.getMutationCache().build(client, { mutationKey: ['other'] });
+      oxy.session.setAccessToken(
+        token({ userId: 'alice', sessionId: 'session-a', exp: 2000000000 }),
+      );
+      expect(client.getQueryData(own)).toEqual({ body: 'private text' });
+      expect(client.getMutationCache().getAll()).toContain(mutation);
+      if (transition === 'switch') {
+        oxy.session.setAccessToken(token({ userId: 'bob', sessionId: 'session-b' }));
+      } else if (transition === 'new session') {
+        oxy.session.setAccessToken(token({ userId: 'alice', sessionId: 'session-c' }));
+      } else if (transition === 'logout') {
+        oxy.session.clear();
+      } else {
+        unsubscribe();
+      }
+      expect(client.getQueryData(own)).toBeUndefined();
+      expect(client.getQueryData(catalogue)).toEqual(['gemies']);
+      expect(client.getMutationCache().getAll()).not.toContain(mutation);
+      expect(client.getMutationCache().getAll()).not.toContain(deletion);
+      expect(client.getMutationCache().getAll()).toContain(unrelated);
+      if (transition === 'unmount') {
+        client.setQueryData(own, { body: 'next mount' });
+        oxy.session.clear();
+        expect(client.getQueryData(own)).toEqual({ body: 'next mount' });
+      }
+    } finally {
+      if (transition !== 'unmount') unsubscribe();
+      oxy.dispose();
+    }
+  });
+}
+
+test('a shared snapshot excludes paused writes, deletes and the private review', () => {
   const { client, mutation } = pausedReview();
-  const storage = {
-    getItem: async () => null,
-    setItem: async () => undefined,
-    removeItem: async () => undefined,
-  };
-  const persistence = createAccountQueryPersistence(client, ATLAS_ACCOUNT_QUERIES);
-  persistence.setStorage(storage);
-  persistence.attach();
-  try {
-    persistence.activate('alice');
-    await persistence.whenReady();
-    persistence.activate('bob');
-    await persistence.whenReady();
-    expect(client.getMutationCache().getAll()).not.toContain(mutation);
-  } finally {
-    persistence.detach();
-  }
+  const state = client.getMutationCache();
+  const deletion = state.build(client, { mutationKey: ATLAS_REVIEW_MUTATION_KEYS.delete });
+  deletion.state = { ...mutation.state, variables: { body: 'private removal' } };
+  const unrelated = state.build(client, { mutationKey: ['other'] });
+  unrelated.state = { ...mutation.state, variables: { text: 'unrelated value' } };
+  client.setQueryData(own, { body: 'private saved review' });
+  client.setQueryData(catalogue, ['gemies']);
+  const snapshot = JSON.stringify(dehydrate(client));
+  expect(snapshot).not.toContain('private');
+  expect(snapshot).toContain('gemies');
+  expect(snapshot).toContain('unrelated value');
 });
 
-test('an explicitly attached shared persistor excludes a paused registered review', async () => {
-  const { client: seed } = pausedReview();
-  const client = new QueryClient();
+test('a shared snapshot excludes a successfully submitted review', async () => {
+  const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   clients.push(client);
-  const entries = new Map<string, string>();
-  const storage = {
-    getItem: async (key: string) => entries.get(key) ?? null,
-    setItem: async (key: string, value: string) => void entries.set(key, value),
-    removeItem: async (key: string) => void entries.delete(key),
-  };
-  const shared = attachQueryPersistence(client, storage, ATLAS_ACCOUNT_QUERIES);
-  await shared.restored;
-  try {
-    hydrate(client, dehydrate(seed, { shouldDehydrateMutation: () => true }));
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    expect(entries.get('oxy_query_cache_v3')).not.toContain('private pending review');
-  } finally {
-    shared.unsubscribe();
-  }
-});
-
-test('an explicitly attached shared persistor excludes a successful registered review', async () => {
-  const client = new QueryClient();
-  clients.push(client);
-  const entries = new Map<string, string>();
-  const storage = {
-    getItem: async (key: string) => entries.get(key) ?? null,
-    setItem: async (key: string, value: string) => void entries.set(key, value),
-    removeItem: async (key: string) => void entries.delete(key),
-  };
-  const shared = attachQueryPersistence(client, storage, ATLAS_ACCOUNT_QUERIES);
-  await shared.restored;
-  try {
-    const mutation = client.getMutationCache().build(client, {
-      mutationKey: ['store-write-review'],
-      mutationFn: async () => ({ id: 'review' }),
-    });
-    await mutation.execute({ rating: 4, body: 'submitted review text' });
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    expect(entries.get('oxy_query_cache_v3')).not.toContain('submitted review text');
-  } finally {
-    shared.unsubscribe();
-  }
+  const mutation = client.getMutationCache().build(client, {
+    mutationKey: ATLAS_REVIEW_MUTATION_KEYS.write,
+    mutationFn: async () => ({ id: 'review' }),
+  });
+  await mutation.execute({ rating: 4, body: 'submitted review text' });
+  expect(JSON.stringify(dehydrate(client))).not.toContain('submitted review text');
 });
 
 test('a restored paused review has no unguarded default replay function', async () => {
@@ -128,51 +139,15 @@ test('a restored paused review has no unguarded default replay function', async 
   await expect(restored!.continue()).rejects.toThrow('No mutationFn found');
 });
 
-test('a hypothetical shared persistor preserves legacy mutations without granting replay', async () => {
-  const seed = new QueryClient();
-  clients.push(seed);
-  const legacy = seed.getMutationCache().build(seed, {
-    mutationKey: ['store-write-review', 'legacy-app', 'alice'],
-    mutationFn: async () => undefined,
-  });
-  legacy.state = {
-    ...legacy.state,
-    status: 'pending',
-    isPaused: true,
-    variables: { body: 'legacy review to preserve' },
-  };
-  const entries = new Map([
-    [
-      'oxy_query_cache_v3',
-      JSON.stringify({
-        buster: 'unversioned',
-        timestamp: Date.now(),
-        clientState: dehydrate(seed, { shouldDehydrateMutation: () => true }),
-      }),
-    ],
-  ]);
-  const storage = {
-    getItem: async (key: string) => entries.get(key) ?? null,
-    setItem: async (key: string, value: string) => void entries.set(key, value),
-    removeItem: async (key: string) => void entries.delete(key),
-  };
-  const client = new QueryClient();
+test('legacy mutations cannot replay or enter a new shared snapshot', async () => {
+  const { client: seed } = pausedReview(['store-write-review', 'legacy-app', 'alice']);
+  const legacy = dehydrate(seed, { shouldDehydrateMutation: () => true });
+  const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   clients.push(client);
-  const shared = attachQueryPersistence(client, storage, ATLAS_ACCOUNT_QUERIES);
-  await shared.restored;
-  try {
-    const restored = client.getMutationCache().getAll()[0];
-    expect(restored?.options.mutationFn).toBeUndefined();
-    const current = client.getMutationCache().build(client, {
-      mutationKey: ['store-write-review'],
-      mutationFn: async () => undefined,
-    });
-    await current.execute({ body: 'new review not in shared cache' });
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    const snapshot = entries.get('oxy_query_cache_v3');
-    expect(snapshot).toContain('legacy review to preserve');
-    expect(snapshot).not.toContain('new review not in shared cache');
-  } finally {
-    shared.unsubscribe();
-  }
+  hydrate(client, legacy);
+  const restored = client.getMutationCache().getAll()[0];
+  expect(restored?.options.mutationFn).toBeUndefined();
+  expect(JSON.stringify(dehydrate(client))).not.toContain('private pending review');
+  expect(JSON.stringify(legacy)).toContain('private pending review');
+  await expect(restored!.continue()).rejects.toThrow('No mutationFn found');
 });

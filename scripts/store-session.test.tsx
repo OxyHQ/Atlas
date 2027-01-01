@@ -10,6 +10,7 @@ let epoch = 1;
 let writes = 0;
 let deletes = 0;
 let reads = 0;
+let pendingRead: Promise<void> | undefined;
 let resolveWrite!: (value: { rating: number }) => void;
 const oxyServices = {
   http: { getSessionEpoch: () => epoch, addTokenChangeListener: () => () => {} },
@@ -22,6 +23,7 @@ const oxyServices = {
     reviews: {
       mine: async () => {
         reads++;
+        if (pendingRead) await pendingRead;
         return { rating: 2 };
       },
       write: async () => {
@@ -70,6 +72,7 @@ afterEach(async () => {
   writes = 0;
   deletes = 0;
   reads = 0;
+  pendingRead = undefined;
 });
 
 test('a stale retained mutation cannot start in another account', async () => {
@@ -118,13 +121,25 @@ test('a write result cannot be observed or repopulate the cache after A→B→A'
   epoch++;
   await act(async () => renderer!.update(tree()));
   expect(latest.write.isPending).toBe(false);
-  accountId = 'alice';
-  epoch++;
-  await act(async () => renderer!.update(tree()));
-  await act(async () => client?.removeQueries({ queryKey: ['store-own-review', 'app', 'alice'] }));
-  await act(async () => resolveWrite({ rating: 5 }));
-  expect(await result).toBeInstanceOf(Error);
-  expect(client.getQueryData(['store-own-review', 'app', 'alice'])).toBeUndefined();
+  // A new read by Alice may legitimately populate the cache with rating 2.
+  // Keep it pending while checking that her earlier write cannot restore rating 5.
+  let releaseRead!: () => void;
+  pendingRead = new Promise((resolve) => {
+    releaseRead = resolve;
+  });
+  try {
+    accountId = 'alice';
+    epoch++;
+    await act(async () => renderer!.update(tree()));
+    await act(async () =>
+      client?.removeQueries({ queryKey: ['store-own-review', 'app', 'alice'] }),
+    );
+    await act(async () => resolveWrite({ rating: 5 }));
+    expect(await result).toBeInstanceOf(Error);
+    expect(client.getQueryData(['store-own-review', 'app', 'alice'])).toBeUndefined();
+  } finally {
+    await act(async () => releaseRead());
+  }
 });
 
 test('the own-review query is disabled after sign-out', async () => {
