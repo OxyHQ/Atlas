@@ -22,7 +22,7 @@ bun run build:frontend      # expo export --platform web
 bun run lint:fix            # biome check --write .
 bun run test:store          # store, review, install and updates tests
 bun run test:worker         # edge worker tests
-bun run test:ask-alia       # Ask Alia tests
+bun run test:ask-alia       # Ask Gemies tests
 bun run doctor:oxy          # Oxy dependency check
 ```
 

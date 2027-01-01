@@ -1,7 +1,7 @@
-# Oxy session and Alia integration
+# Oxy session and Gemies integration
 
 Atlas uses one registered Oxy public client and the shared OxyProvider. Store
-reads stay public; writing a review and opening Alia use the normal account
+reads stay public; writing a review and opening Ask Gemies use the normal account
 dialog and shared session, without per-product scope or consent controls.
 
 The production public client is pinned in `packages/frontend/lib/config.ts`.
@@ -15,7 +15,7 @@ sending. Completed mutations update the originating account's key, never the new
 account's key. The local star selection is also account-bound. Public catalogue
 caches remain separate and no local bearer or refresh logic is introduced.
 
-Alia renders through the shared Gemies SDK (`@gemies/sdk`), including its
+Ask Gemies renders through the shared Gemies SDK (`@gemies/sdk`), including its
 conversation transport and account isolation.
 
 Validation: `bun run test:store`, frontend typecheck, lint and web export. The
