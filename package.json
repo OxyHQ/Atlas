@@ -37,7 +37,7 @@
   },
   "overrides": {
     "@oxy.so/core": "7.95.4",
-    "@oxy.so/bloom": "24.5.0",
+    "@oxy.so/bloom": "24.6.0",
     "@oxy.so/contracts": "7.31.1",
     "@oxy.so/protocol": "1.11.2",
     "@oxy.so/services": "18.0.2",
@@ -46,7 +46,7 @@
   },
   "resolutions": {
     "@oxy.so/core": "7.95.4",
-    "@oxy.so/bloom": "24.5.0",
+    "@oxy.so/bloom": "24.6.0",
     "@oxy.so/contracts": "7.31.1",
     "@oxy.so/protocol": "1.11.2",
     "@oxy.so/services": "18.0.2",
