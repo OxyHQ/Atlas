@@ -52,7 +52,7 @@ export default function DiscoverScreen() {
     return cards;
   }, [apps, topRated, t]);
 
-  // What Alia is told the reader is looking at: the shelves, in the store's order.
+  // What the gemie is told the reader is looking at: the shelves, in the store's order.
   const screenContext =
     shelves.length > 0
       ? t('alia.looking.store', {

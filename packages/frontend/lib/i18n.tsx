@@ -70,7 +70,7 @@ const en: Messages = {
   'app.developerReply': 'From the developer',
   'app.usesThisApp': 'uses this app',
   'app.someone': 'Someone',
-  'alia.ask': 'Ask Alia',
+  'alia.ask': 'Ask Gemies',
   'alia.clientContext':
     'The person is using Atlas, the Oxy app store, where they browse apps built on Oxy, read their details and reviews, and review the apps they use.',
   'alia.looking.store': 'They are on the storefront, which shows the shelves: {categories}.',
