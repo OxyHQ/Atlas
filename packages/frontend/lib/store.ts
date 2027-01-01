@@ -9,7 +9,7 @@ import type {
   StoreReview,
   WriteStoreReviewInput,
 } from '@oxy.so/core';
-import { ATLAS_REVIEW_MUTATION_KEYS } from './reviewKeys';
+import { ATLAS_OWN_REVIEW_ROOT, ATLAS_REVIEW_MUTATION_KEYS } from './reviewKeys';
 import { useReviewSession } from './reviewSession';
 
 /**
@@ -32,7 +32,7 @@ const queryKeys = {
   app: (slug: string) => ['store', 'app', slug] as const,
   reviews: (slug: string, sort: string) => ['store', 'reviews', slug, sort] as const,
   ownReview: (slug: string, accountId: string | null) =>
-    ['store-own-review', slug, accountId] as const,
+    [ATLAS_OWN_REVIEW_ROOT, slug, accountId] as const,
 };
 
 /** The shelves, in the order the store curates them. */

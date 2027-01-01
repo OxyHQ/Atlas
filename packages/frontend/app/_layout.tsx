@@ -4,7 +4,8 @@
 // react-native-web's base View reset. Pairs with postcss.config.mjs.
 import '../global.css';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -17,7 +18,7 @@ import { ImageResolverProvider } from '@oxy.so/bloom/image-resolver';
 import { ConnectionStatusToasts } from '@oxy.so/bloom/connection-status';
 import { OverlayInertBoundary, PortalOutlet, PortalProvider } from '@oxy.so/bloom/portal';
 import { API_URL, OXY_CLIENT_ID } from '@/lib/config';
-import { ATLAS_ACCOUNT_QUERIES, queryClient } from '@/lib/queryClient';
+import { observeReviewOwner, queryClient } from '@/lib/queryClient';
 import { THEME_PERSIST_KEY, themeStorage } from '@/lib/themePersistence';
 import { LocaleProvider } from '@/lib/i18n';
 import { ErrorFallback } from '@/components/error-fallback';
@@ -44,8 +45,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         {/* BloomProvider is the one Bloom root — theme, scroll restoration and
             route Back — and wraps every render branch. OxyProvider is the single
-            session authority (web + native); it owns the QueryClient and never
-            redirects to an external login. */}
+            session authority on web and native. Atlas owns the catalogue cache. */}
         <BloomProvider
           persistKey={THEME_PERSIST_KEY}
           storage={themeStorage}
@@ -53,32 +53,37 @@ export default function RootLayout() {
           back={back}
         >
           <ConnectionStatusToasts />
-          <OxyProvider
-            baseURL={API_URL}
-            clientId={OXY_CLIENT_ID}
-            queryClient={queryClient}
-            accountQueries={ATLAS_ACCOUNT_QUERIES}
-          >
-            <AppImageResolver>
-              <LocaleProvider>
-                <AccountColor />
-                {/* Native Bloom surfaces (GemieChatSheet's BottomSheet) render only
+          <QueryClientProvider client={queryClient}>
+            <OxyProvider baseURL={API_URL} clientId={OXY_CLIENT_ID}>
+              <ReviewOwnership />
+              <AppImageResolver>
+                <LocaleProvider>
+                  <AccountColor />
+                  {/* Native Bloom surfaces (GemieChatSheet's BottomSheet) render only
                     through this provider/outlet pair; the outlet sits AFTER the
                     content it paints over, and the boundary wraps everything else. */}
-                <PortalProvider>
-                  <OverlayInertBoundary>
-                    <AppStack />
-                    <StatusBar style="auto" />
-                  </OverlayInertBoundary>
-                  <PortalOutlet />
-                </PortalProvider>
-              </LocaleProvider>
-            </AppImageResolver>
-          </OxyProvider>
+                  <PortalProvider>
+                    <OverlayInertBoundary>
+                      <AppStack />
+                      <StatusBar style="auto" />
+                    </OverlayInertBoundary>
+                    <PortalOutlet />
+                  </PortalProvider>
+                </LocaleProvider>
+              </AppImageResolver>
+            </OxyProvider>
+          </QueryClientProvider>
         </BloomProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** Keep Atlas review data in the memory of its owning session only. */
+function ReviewOwnership() {
+  const { oxyServices } = useOxy();
+  useLayoutEffect(() => observeReviewOwner(queryClient, oxyServices), [oxyServices]);
+  return null;
 }
 
 /**
