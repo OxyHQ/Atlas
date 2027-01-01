@@ -17,16 +17,14 @@ pending callbacks. The component allows only one action at a time. An
 already-sent request cannot be unsent when the session changes.
 
 The projected user must match `oxyServices.session.userId` from the current
-bearer before an own-review read or mutation can run. Core 7.10.5 derives that
-value from `userId` or `id`; opaque or `sub`-only tokens leave reviews
-unavailable rather than associating a request with an unproven account. The
-current Oxy API session issuer includes `userId` on access tokens, including
-standard refresh rotation. Synthetic SDK tests cover those claims and their
-absence; they do not replace a native-device sign-in and refresh test.
+bearer before an own-review read or mutation can run. Core 7.95.4 derives this
+value from `userId` or `id`. Opaque or `sub`-only tokens leave reviews unavailable.
+The SDK tests use synthetic claims for same-session rotation, a new account
+and missing identifiers. A native sign-in and refresh still need device testing.
 
-Services 13.15.5 changes the Android device-session module. An existing Android
-installation needs a new native build to receive that code; a web or JavaScript
-deployment cannot replace its native module.
+The Android 0.2.0 binary predates the SQLite module required by this client.
+An OTA cannot add a native module. Keep this client off the 0.2.0 update
+channel until a compatible runtime has its own reviewed build.
 
 Earlier Atlas versions appended an app slug and account ID to mutation
 keys. The current client recognizes both forms by their first element. Tests
