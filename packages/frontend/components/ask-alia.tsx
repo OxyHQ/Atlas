@@ -6,16 +6,16 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from '@/lib/i18n';
 
 interface AskAliaProps {
-  /** What the person is looking at, in a sentence, appended to the app description Alia is given. */
+  /** What the person is looking at, in a sentence, appended to the app description the gemie is given. */
   screenContext?: string;
 }
 
 /**
- * The "Ask Alia" button and the chat sheet it opens.
+ * The "Ask Gemies" button and the chat sheet it opens.
  *
  * The store is public, so the button is always there; pressing it signed out
  * opens the in-app Oxy sign-in dialog rather than a sheet that could not call
- * Alia. The sheet itself is mounted only once the session can use the private
+ * a gemie. The sheet itself is mounted only once the session can use the private
  * API.
  */
 export function AskAlia({ screenContext }: AskAliaProps) {
